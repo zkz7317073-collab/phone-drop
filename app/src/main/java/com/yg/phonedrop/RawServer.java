@@ -88,6 +88,12 @@ public class RawServer {
                 return;
             }
 
+            if (path.startsWith("/ping")) {
+                respond(out, 200, "text/plain", "pong".getBytes(), "");
+                log.on("ping 已响应");
+                return;
+            }
+
             if (path.startsWith("/f/")) {
                 String name = URLDecoder.decode(path.substring(3), "UTF-8");
                 File f = new File(dir, name);
@@ -98,7 +104,14 @@ public class RawServer {
                 return;
             }
 
-            respond(out, 200, "text/html; charset=utf-8", page().getBytes("UTF-8"), "");
+            long t0 = System.currentTimeMillis();
+            log.on("开始生成页面…");
+            String html = page();
+            long t1 = System.currentTimeMillis();
+            log.on("页面生成耗时 " + (t1 - t0) + "ms，长度 " + html.length());
+            byte[] b2 = html.getBytes("UTF-8");
+            respond(out, 200, "text/html; charset=utf-8", b2, "");
+            log.on("响应已发出 " + (System.currentTimeMillis() - t1) + "ms");
         } catch (Exception e) {
             log.on("处理出错: " + e.getClass().getSimpleName() + " " + e.getMessage());
         }

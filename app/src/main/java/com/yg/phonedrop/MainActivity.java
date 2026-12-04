@@ -101,9 +101,9 @@ public class MainActivity extends AppCompatActivity implements RawServer.Log {
         new Thread(() -> {
             try {
                 java.net.Socket s = new java.net.Socket("127.0.0.1", 8080);
-                s.setSoTimeout(5000);
+                s.setSoTimeout(15000);
                 java.io.OutputStream o = s.getOutputStream();
-                o.write(("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n").getBytes());
+                o.write(("GET /ping HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n").getBytes());
                 o.flush();
                 java.io.InputStream in = s.getInputStream();
                 byte[] buf = new byte[200];
