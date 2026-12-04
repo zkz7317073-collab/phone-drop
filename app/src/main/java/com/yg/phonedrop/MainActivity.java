@@ -2,24 +2,25 @@ package com.yg.phonedrop;
 
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import java.io.File;
 
-/**
- * 局域网快传 v0.1
- * 手机开一个 HTTP 服务，电脑浏览器打开同一网址即可互传文件
- */
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends AppCompatActivity implements RawServer.Log {
 
-    private TextView tvUrl, tvInfo;
+    private TextView tvUrl, tvLog;
     private Button btnToggle;
-    private SimpleServer server;
+    private RawServer server;
     private File dir;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final StringBuilder logs = new StringBuilder();
 
     @Override
     protected void onCreate(Bundle b) {
@@ -30,16 +31,16 @@ public class MainActivity extends AppCompatActivity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        int pad = (int) (14 * getResources().getDisplayMetrics().density);
         root.setPadding(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
-        title.setText("局域网快传");
-        title.setTextSize(22);
+        title.setText("局域网快传 v0.2");
+        title.setTextSize(20);
         root.addView(title);
 
         tvUrl = new TextView(this);
-        tvUrl.setTextSize(17);
+        tvUrl.setTextSize(16);
         tvUrl.setPadding(0, pad, 0, pad);
         tvUrl.setText("服务未启动");
         root.addView(tvUrl);
@@ -49,19 +50,25 @@ public class MainActivity extends AppCompatActivity {
         btnToggle.setOnClickListener(v -> toggle());
         root.addView(btnToggle);
 
-        tvInfo = new TextView(this);
-        tvInfo.setTextSize(13);
-        tvInfo.setPadding(0, pad, 0, 0);
-        tvInfo.setText("文件保存目录：\n" + dir.getAbsolutePath()
-                + "\n\n用法：\n1. 手机和电脑连同一个 WiFi\n2. 点启动服务\n"
-                + "3. 电脑浏览器打开上面显示的网址\n4. 拖文件上传 / 点文件名下载");
-        root.addView(tvInfo);
+        Button selfTest = new Button(this);
+        selfTest.setText("自检（本机访问一次）");
+        selfTest.setOnClickListener(v -> selfTest());
+        root.addView(selfTest);
+
+        tvLog = new TextView(this);
+        tvLog.setTextSize(11);
+        tvLog.setTextIsSelectable(true);
+        ScrollView sv = new ScrollView(this);
+        sv.addView(tvLog);
+        root.addView(sv, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         setContentView(root);
+        append("目录：" + dir.getAbsolutePath());
     }
 
     private void toggle() {
-        if (server != null && server.isAlive()) {
+        if (server != null && server.isRunning()) {
             server.stop();
             server = null;
             btnToggle.setText("启动服务");
@@ -69,20 +76,58 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         String ip = NetUtils.wifiIp(this);
-        boolean loopbackOnly = (ip == null);
-        if (loopbackOnly) ip = "127.0.0.1";
+        boolean loopOnly = (ip == null);
+        if (loopOnly) ip = "127.0.0.1";
         try {
-            server = new SimpleServer(8080, dir, this);
+            server = new RawServer(8080, dir, this);
             server.start();
             btnToggle.setText("停止服务");
-            if (loopbackOnly) {
-                tvUrl.setText("本机测试地址：\nhttp://127.0.0.1:8080\n\n（没连 WiFi，只能用本机浏览器）");
-            } else {
-                tvUrl.setText("电脑浏览器打开：\nhttp://" + ip + ":8080");
-            }
+            tvUrl.setText(loopOnly
+                ? "本机测试：http://127.0.0.1:8080\n（未连 WiFi，仅本机可访问）"
+                : "电脑浏览器打开：\nhttp://" + ip + ":8080");
         } catch (Exception e) {
+            append("启动失败：" + e);
             Toast.makeText(this, "启动失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
         }
+    }
+
+    /** 从 App 内部请求一次自己的服务，看通不通 */
+    private void selfTest() {
+        if (server == null || !server.isRunning()) {
+            append("先启动服务");
+            return;
+        }
+        append("自检中…");
+        new Thread(() -> {
+            try {
+                java.net.Socket s = new java.net.Socket("127.0.0.1", 8080);
+                s.setSoTimeout(5000);
+                java.io.OutputStream o = s.getOutputStream();
+                o.write(("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n").getBytes());
+                o.flush();
+                java.io.InputStream in = s.getInputStream();
+                byte[] buf = new byte[200];
+                int n = in.read(buf);
+                String head = n > 0 ? new String(buf, 0, n, "UTF-8").split("\r\n")[0] : "(无响应)";
+                s.close();
+                append("自检结果：" + head);
+            } catch (Exception e) {
+                append("自检失败：" + e.getClass().getSimpleName() + " " + e.getMessage());
+            }
+        }).start();
+    }
+
+    @Override
+    public void on(String s) {
+        append(s);
+    }
+
+    private void append(String s) {
+        ui.post(() -> {
+            logs.insert(0, "▸ " + s + "\n");
+            if (logs.length() > 4000) logs.setLength(4000);
+            tvLog.setText(logs);
+        });
     }
 
     @Override
