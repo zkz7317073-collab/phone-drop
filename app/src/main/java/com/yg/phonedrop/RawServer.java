@@ -86,6 +86,14 @@ public class RawServer {
             s.setSoTimeout(30000);
             InputStream in = new BufferedInputStream(s.getInputStream());
             OutputStream out = s.getOutputStream();
+            // 决定性实验：连上就先发一行，验证写通道是否可用
+            try {
+                out.write("HELLO\n".getBytes("UTF-8"));
+                out.flush();
+                log.on("已发送握手 HELLO");
+            } catch (Exception e) {
+                log.on("握手失败: " + e.getClass().getSimpleName() + " " + e.getMessage());
+            }
 
             String head = readHead(in);
             if (head == null) return;

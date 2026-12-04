@@ -35,7 +35,7 @@ public class MainActivity extends AppCompatActivity implements RawServer.Log {
         root.setPadding(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
-        title.setText("局域网快传 v0.4");
+        title.setText("局域网快传 v0.5");
         title.setTextSize(20);
         root.addView(title);
 
@@ -107,9 +107,10 @@ public class MainActivity extends AppCompatActivity implements RawServer.Log {
                 o.write(("GET /ping HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n").getBytes());
                 o.flush();
                 java.io.InputStream in = s.getInputStream();
-                byte[] buf = new byte[200];
+                byte[] buf = new byte[64];
                 int n = in.read(buf);
-                String head = n > 0 ? new String(buf, 0, n, "UTF-8").split("\r\n")[0] : "(无响应)";
+                String hello = n > 0 ? new String(buf, 0, n, "UTF-8").trim() : "(没收到握手)";
+                append("收到握手: " + hello);
                 s.close();
                 append("自检结果：" + head);
             } catch (Exception e) {
