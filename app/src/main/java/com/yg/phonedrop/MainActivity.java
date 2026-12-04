@@ -35,7 +35,7 @@ public class MainActivity extends AppCompatActivity implements RawServer.Log {
         root.setPadding(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
-        title.setText("局域网快传 v0.2");
+        title.setText("局域网快传 v0.4");
         title.setTextSize(20);
         root.addView(title);
 
@@ -82,9 +82,10 @@ public class MainActivity extends AppCompatActivity implements RawServer.Log {
             server = new RawServer(8080, dir, this);
             server.start();
             btnToggle.setText("停止服务");
+            int real = server.getPort();
             tvUrl.setText(loopOnly
-                ? "本机测试：http://127.0.0.1:8080\n（未连 WiFi，仅本机可访问）"
-                : "电脑浏览器打开：\nhttp://" + ip + ":8080");
+                ? "本机测试：http://127.0.0.1:" + real + "\n（未连 WiFi，仅本机可访问）"
+                : "电脑浏览器打开：\nhttp://" + ip + ":" + real);
         } catch (Exception e) {
             append("启动失败：" + e);
             Toast.makeText(this, "启动失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
@@ -100,7 +101,7 @@ public class MainActivity extends AppCompatActivity implements RawServer.Log {
         append("自检中…");
         new Thread(() -> {
             try {
-                java.net.Socket s = new java.net.Socket("127.0.0.1", 8080);
+                java.net.Socket s = new java.net.Socket("127.0.0.1", server.getPort());
                 s.setSoTimeout(15000);
                 java.io.OutputStream o = s.getOutputStream();
                 o.write(("GET /ping HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n").getBytes());

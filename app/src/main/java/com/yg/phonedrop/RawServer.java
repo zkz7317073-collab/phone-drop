@@ -28,18 +28,38 @@ public class RawServer {
     private ServerSocket ss;
     private volatile boolean running;
 
-    public RawServer(int port, File dir, Log log) {
-        this.port = port;
+    private int actualPort;
+
+    public RawServer(int startPort, File dir, Log log) {
+        this.port = startPort;
         this.dir = dir;
         this.log = log;
+        this.actualPort = startPort;
     }
 
+    public int getPort() { return actualPort; }
+
     public void start() throws Exception {
-        ss = new ServerSocket(port);
-        ss.setReuseAddress(true);
+        // 依次尝试端口，避开被旧进程占住/僵尸监听的端口
+        Exception last = null;
+        for (int p = port; p < port + 12; p++) {
+            try {
+                ss = new ServerSocket();
+                ss.setReuseAddress(false);       // 关键：不复用，避免连到旧 socket
+                ss.bind(new java.net.InetSocketAddress("0.0.0.0", p));
+                actualPort = p;
+                if (p != port) log.on("端口 " + port + " 被占用，改用 " + p);
+                break;
+            } catch (Exception e) {
+                last = e;
+                try { if (ss != null) ss.close(); } catch (Exception ignored) {}
+                ss = null;
+            }
+        }
+        if (ss == null) throw new Exception("8080-8091 全部被占用", last);
         running = true;
         Thread t = new Thread(() -> {
-            log.on("服务已监听 " + port);
+            log.on("服务已监听 " + actualPort);
             while (running) {
                 try {
                     Socket c = ss.accept();
