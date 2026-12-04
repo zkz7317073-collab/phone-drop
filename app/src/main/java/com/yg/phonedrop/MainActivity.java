@@ -69,15 +69,17 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         String ip = NetUtils.wifiIp(this);
-        if (ip == null) {
-            Toast.makeText(this, "没连 WiFi，连上再试", Toast.LENGTH_LONG).show();
-            return;
-        }
+        boolean loopbackOnly = (ip == null);
+        if (loopbackOnly) ip = "127.0.0.1";
         try {
             server = new SimpleServer(8080, dir, this);
             server.start();
             btnToggle.setText("停止服务");
-            tvUrl.setText("电脑浏览器打开：\nhttp://" + ip + ":8080");
+            if (loopbackOnly) {
+                tvUrl.setText("本机测试地址：\nhttp://127.0.0.1:8080\n\n（没连 WiFi，只能用本机浏览器）");
+            } else {
+                tvUrl.setText("电脑浏览器打开：\nhttp://" + ip + ":8080");
+            }
         } catch (Exception e) {
             Toast.makeText(this, "启动失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
         }
