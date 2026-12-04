@@ -103,16 +103,19 @@ public class MainActivity extends AppCompatActivity implements RawServer.Log {
             try {
                 java.net.Socket s = new java.net.Socket("127.0.0.1", server.getPort());
                 s.setSoTimeout(15000);
+                java.io.InputStream in = s.getInputStream();
                 java.io.OutputStream o = s.getOutputStream();
+                byte[] hb = new byte[64];
+                int hn = in.read(hb);
+                String hello = hn > 0 ? new String(hb, 0, hn, "UTF-8").trim() : "(没收到握手)";
+                append("握手: " + hello);
                 o.write(("GET /ping HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n").getBytes());
                 o.flush();
-                java.io.InputStream in = s.getInputStream();
-                byte[] buf = new byte[64];
+                byte[] buf = new byte[256];
                 int n = in.read(buf);
-                String hello = n > 0 ? new String(buf, 0, n, "UTF-8").trim() : "(没收到握手)";
-                append("收到握手: " + hello);
+                String resp = n > 0 ? new String(buf, 0, n, "UTF-8").split("\r\n")[0] : "(响应没回来)";
+                append("响应: " + resp);
                 s.close();
-                append("自检结果：" + head);
             } catch (Exception e) {
                 append("自检失败：" + e.getClass().getSimpleName() + " " + e.getMessage());
             }
