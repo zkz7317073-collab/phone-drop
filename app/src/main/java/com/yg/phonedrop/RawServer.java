@@ -145,19 +145,22 @@ public class RawServer {
         }
     }
 
+    /** 读 HTTP 头：正确识别 \r\n\r\n 结束符 */
     private static String readHead(InputStream in) throws Exception {
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        int b, state = 0;
+        int b;
         while ((b = in.read()) != -1) {
             bos.write(b);
-            if (b == '\r') state = 1;
-            else if (b == '\n' && state == 1) { state = 2; }
-            else if (b == '\r' && state == 2) { state = 3; }
-            else if (b == '\n' && state == 3) { break; }
-            else state = 0;
-            if (bos.size() > 65536) break;
+            byte[] a = bos.toByteArray();
+            int n = a.length;
+            if (n >= 4 && a[n - 4] == '\r' && a[n - 3] == '\n'
+                    && a[n - 2] == '\r' && a[n - 1] == '\n') {
+                break;
+            }
+            if (n > 65536) break;
         }
-        return bos.size() == 0 ? null : new String(bos.toByteArray(), "UTF-8");
+        if (bos.size() == 0) return null;
+        return new String(bos.toByteArray(), "UTF-8");
     }
 
     private static byte[] readN(InputStream in, int n) throws Exception {

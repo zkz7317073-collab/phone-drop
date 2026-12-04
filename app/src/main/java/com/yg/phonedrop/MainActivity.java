@@ -35,7 +35,7 @@ public class MainActivity extends AppCompatActivity implements RawServer.Log {
         root.setPadding(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
-        title.setText("局域网快传 v0.5");
+        title.setText("局域网快传 v0.6");
         title.setTextSize(20);
         root.addView(title);
 
