@@ -16,7 +16,8 @@ import java.io.File;
 public class MainActivity extends AppCompatActivity implements RawServer.Log {
 
     private TextView tvUrl, tvLog;
-    private Button btnToggle;
+    private Button btnToggle, selfTestBtn;
+    private boolean testing = false;
     private RawServer server;
     private File dir;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -35,7 +36,7 @@ public class MainActivity extends AppCompatActivity implements RawServer.Log {
         root.setPadding(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
-        title.setText("局域网快传 v0.6");
+        title.setText("局域网快传 v0.7");
         title.setTextSize(20);
         root.addView(title);
 
@@ -50,10 +51,10 @@ public class MainActivity extends AppCompatActivity implements RawServer.Log {
         btnToggle.setOnClickListener(v -> toggle());
         root.addView(btnToggle);
 
-        Button selfTest = new Button(this);
-        selfTest.setText("自检（本机访问一次）");
-        selfTest.setOnClickListener(v -> selfTest());
-        root.addView(selfTest);
+        selfTestBtn = new Button(this);
+        selfTestBtn.setText("自检");
+        selfTestBtn.setOnClickListener(v -> selfTest());
+        root.addView(selfTestBtn);
 
         tvLog = new TextView(this);
         tvLog.setTextSize(11);
@@ -94,10 +95,15 @@ public class MainActivity extends AppCompatActivity implements RawServer.Log {
 
     /** 从 App 内部请求一次自己的服务，看通不通 */
     private void selfTest() {
+        if (testing) return;                       // 防抖：测试中不响应
         if (server == null || !server.isRunning()) {
             append("先启动服务");
             return;
         }
+        testing = true;
+        selfTestBtn.setEnabled(false);
+        selfTestBtn.setText("测试中…");
+        append(server.offlineCheck());
         append("自检中…");
         new Thread(() -> {
             try {
@@ -118,6 +124,12 @@ public class MainActivity extends AppCompatActivity implements RawServer.Log {
                 s.close();
             } catch (Exception e) {
                 append("自检失败：" + e.getClass().getSimpleName() + " " + e.getMessage());
+            } finally {
+                runOnUiThread(() -> {
+                    testing = false;
+                    selfTestBtn.setEnabled(true);
+                    selfTestBtn.setText("自检");
+                });
             }
         }).start();
     }

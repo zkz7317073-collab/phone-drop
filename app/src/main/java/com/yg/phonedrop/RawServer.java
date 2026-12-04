@@ -27,6 +27,9 @@ public class RawServer {
     private final Log log;
     private ServerSocket ss;
     private volatile boolean running;
+    private final ExecutorService pool = Executors.newFixedThreadPool(4);
+    private final java.util.concurrent.atomic.AtomicInteger active =
+            new java.util.concurrent.atomic.AtomicInteger(0);
 
     private int actualPort;
 
@@ -63,7 +66,16 @@ public class RawServer {
             while (running) {
                 try {
                     Socket c = ss.accept();
-                    new Thread(() -> handle(c)).start();
+                    if (active.get() >= 8) {
+                        log.on("连接过多，拒绝一个");
+                        try { c.close(); } catch (Exception ignored) {}
+                        continue;
+                    }
+                    active.incrementAndGet();
+                    pool.execute(() -> {
+                        try { handle(c); }
+                        finally { active.decrementAndGet(); }
+                    });
                 } catch (Exception e) {
                     if (running) log.on("accept 出错: " + e.getMessage());
                 }
@@ -80,6 +92,14 @@ public class RawServer {
     }
 
     public boolean isRunning() { return running; }
+
+    /** 离线自检：不经过网络，直接生成页面，验证页面构建是否正常 */
+    public String offlineCheck() {
+        long t0 = System.currentTimeMillis();
+        String html = page();
+        long dt = System.currentTimeMillis() - t0;
+        return "离线生成成功 " + html.length() + " 字节，耗时 " + dt + "ms";
+    }
 
     private void handle(Socket c) {
         try (Socket s = c) {
